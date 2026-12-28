@@ -2,7 +2,6 @@
    FIRTUZAM — Hiu Lapar
    Game hiu 2D tanpa library. Canvas + Web Audio.
    ========================================================= */
-
   const $ = (id) => document.getElementById(id);
   const TAU = Math.PI * 2;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
