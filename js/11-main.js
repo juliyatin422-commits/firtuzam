@@ -1,106 +1,57 @@
 'use strict';
 
   /* =========================================================
-     INIT / INPUT / EVENT WIRING
+     RENDER
      ========================================================= */
-  function resize() {
-    const rect = el.app.getBoundingClientRect();
-    W = Math.max(1, rect.width);
-    H = Math.max(1, rect.height);
-    DPR = Math.min(2, window.devicePixelRatio || 1);
-    el.canvas.width = Math.round(W * DPR);
-    el.canvas.height = Math.round(H * DPR);
-    el.canvas.style.width = `${W}px`;
-    el.canvas.style.height = `${H}px`;
-    computeBounds();
-    buildBackdrop();
-    initAmbient();
-    if (mode === 'menu') {
-      player.x = W * 0.5; player.y = lerp(bounds.top, floorY, 0.5); player.angle = 0;
-    } else {
-      player.x = clamp(player.x, playerLeft(), playerRight());
-      player.y = clamp(player.y, playerTop(), playerBottom());
-    }
+  function render() {
+    if (!W || !H) return;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    if (bgCanvas) ctx.drawImage(bgCanvas, 0, 0, W, H);
+    else { ctx.fillStyle = '#062f3e'; ctx.fillRect(0, 0, W, H); }
+
+    drawRays(clock);
+
+    const sh = state.shake;
+    const sx = sh > 0.1 ? rand(-1, 1) * sh : 0;
+    const sy = sh > 0.1 ? rand(-1, 1) * sh : 0;
+
+    ctx.save();
+    ctx.translate(sx, sy);
+    drawAmbientLife(clock);
+    for (const c of crabs) drawCrab(c);
+    for (const f of fish) drawFish(f);
+    for (const h of hazards) drawHazard(h);
+    drawParticles(false);
+    if (mode !== 'menu') drawPlayer(clock);
+    drawParticles(true);
+    ctx.restore();
+
+    if (mode === 'playing' && game.hunger <= 10) drawHungerVignette();
   }
 
-  function setPointer(e) {
-    const rect = el.canvas.getBoundingClientRect();
-    input.pointer.x = e.clientX - rect.left;
-    input.pointer.y = e.clientY - rect.top;
+  /* =========================================================
+     INPUT
+     ========================================================= */
+  function updateControlVisuals() {
+    const on = mode === 'playing' || mode === 'paused';
+    if (!on) return;
+    for (const btn of padBtns) {
+      const d = btn.dataset.dir;
+      btn.classList.toggle('is-active', !!(input.pads[d] || DIR_KEYS[d].some((k) => input.keys.has(k))));
+    }
+    el.dashBtn.classList.toggle('is-active', (input.dashKey || input.dashPointer) && player.dash > 0);
+    el.dashBtn.classList.toggle('is-cooling', player.dashCooldown > 0 && mode === 'playing');
   }
 
-  function updateDashButton() {
-    if (mode !== 'playing' || player.dashCooldown <= 0) {
-      el.dashBtn.classList.remove('is-cooling');
-      el.dashBtn.style.setProperty('--cool', '0');
-      return;
-    }
-    el.dashBtn.classList.add('is-cooling');
-    el.dashBtn.style.setProperty('--cool', String(clamp(player.dashCooldown / CONFIG.dashCooldown, 0, 1)));
-  }
-
-  // Keyboard
-  window.addEventListener('keydown', (e) => {
-    if (e.code === 'Escape' || e.code === 'KeyP') {
-      if (mode === 'playing' || mode === 'paused') { e.preventDefault(); togglePause(); }
-      return;
-    }
-    if (e.code === 'KeyM') { toggleMute(); return; }
-    if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
-      if (mode === 'playing') { e.preventDefault(); if (!e.repeat) triggerDash(); }
-      return;
-    }
-    if (e.code === 'Enter') {
-      if (mode === 'menu') { e.preventDefault(); startGame(); }
-      else if (mode === 'paused') { e.preventDefault(); resumeGame(); }
-      else if (mode === 'over' && !el.overOverlay.hidden) { e.preventDefault(); startGame(); }
-      return;
-    }
-    if (KEY_DIRS[e.code]) { input.keys.add(e.code); if (mode === 'playing') e.preventDefault(); }
-  });
-
-  window.addEventListener('keyup', (e) => {
-    input.keys.delete(e.code);
-  });
-
-  function cancelInputs() {
-    input.keys.clear();
-    input.pads.up = input.pads.down = input.pads.left = input.pads.right = false;
-    input.dashKey = false; input.dashPointer = false;
-    input.pointer.active = false; input.pointer.id = null;
-    for (const btn of padBtns) btn.classList.remove('is-active');
-    el.dashBtn.classList.remove('is-active');
-  }
-
-  window.addEventListener('blur', () => {
-    cancelInputs();
-    if (mode === 'playing') pauseGame();
-  });
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden && mode === 'playing') pauseGame();
-  });
-
-  // Buttons
-  el.startBtn.addEventListener('click', startGame);
-  el.againBtn.addEventListener('click', startGame);
-  el.menuBtn.addEventListener('click', goMenu);
-  el.resumeBtn.addEventListener('click', resumeGame);
-  el.pauseRestartBtn.addEventListener('click', startGame);
-  el.pauseBtn.addEventListener('click', togglePause);
-  el.soundBtn.addEventListener('click', toggleMute);
-
-  // On-screen D-pad
   for (const btn of padBtns) {
     const dir = btn.dataset.dir;
-    const press = (e) => {
+    btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       if (mode !== 'playing') return;
       input.pads[dir] = true;
-      btn.classList.add('is-active');
       try { btn.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
-    };
-    const release = () => { input.pads[dir] = false; btn.classList.remove('is-active'); };
-    btn.addEventListener('pointerdown', press);
+    });
+    const release = () => { input.pads[dir] = false; };
     btn.addEventListener('pointerup', release);
     btn.addEventListener('pointercancel', release);
     btn.addEventListener('lostpointercapture', release);
@@ -110,95 +61,192 @@
   el.dashBtn.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     if (mode !== 'playing') return;
-    el.dashBtn.classList.add('is-active');
     input.dashPointer = true;
     triggerDash();
     try { el.dashBtn.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
   });
-  const releaseDash = () => { input.dashPointer = false; el.dashBtn.classList.remove('is-active'); };
-  el.dashBtn.addEventListener('pointerup', releaseDash);
-  el.dashBtn.addEventListener('pointercancel', releaseDash);
-  el.dashBtn.addEventListener('lostpointercapture', releaseDash);
+  const dashRelease = () => { input.dashPointer = false; };
+  el.dashBtn.addEventListener('pointerup', dashRelease);
+  el.dashBtn.addEventListener('pointercancel', dashRelease);
+  el.dashBtn.addEventListener('lostpointercapture', dashRelease);
   el.dashBtn.addEventListener('contextmenu', (e) => e.preventDefault());
 
-  // Drag anywhere on the water to steer toward the pointer (mouse or touch)
+  // Drag / point on the playfield to steer
   el.canvas.addEventListener('pointerdown', (e) => {
     if (mode !== 'playing') return;
+    // Ignore the tail of the click/tap that just dismissed a menu or modal.
     if (performance.now() - gameStartedAt < 320) return;
     e.preventDefault();
+    const rect = el.canvas.getBoundingClientRect();
     input.pointer.active = true; input.pointer.id = e.pointerId;
-    setPointer(e);
+    input.pointer.x = e.clientX - rect.left; input.pointer.y = e.clientY - rect.top;
     try { el.canvas.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
   });
   el.canvas.addEventListener('pointermove', (e) => {
     if (!input.pointer.active || e.pointerId !== input.pointer.id) return;
-    setPointer(e);
+    const rect = el.canvas.getBoundingClientRect();
+    input.pointer.x = e.clientX - rect.left; input.pointer.y = e.clientY - rect.top;
   });
-  const releasePointer = (e) => {
-    if (e.pointerId !== input.pointer.id) return;
-    input.pointer.active = false; input.pointer.id = null;
+  const pointerEnd = (e) => {
+    if (e.pointerId === input.pointer.id) { input.pointer.active = false; input.pointer.id = null; }
   };
-  el.canvas.addEventListener('pointerup', releasePointer);
-  el.canvas.addEventListener('pointercancel', releasePointer);
-  el.canvas.addEventListener('lostpointercapture', releasePointer);
+  el.canvas.addEventListener('pointerup', pointerEnd);
+  el.canvas.addEventListener('pointercancel', pointerEnd);
+  el.canvas.addEventListener('lostpointercapture', pointerEnd);
   el.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
-  window.addEventListener('resize', resize);
-  if (window.ResizeObserver) new ResizeObserver(resize).observe(el.app);
+  window.addEventListener('keydown', (e) => {
+    const dir = KEY_DIRS[e.code];
+    if (dir) {
+      if (mode === 'playing' || mode === 'paused') {
+        e.preventDefault();
+        input.keys.add(e.code);
+      }
+      return;
+    }
+    if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+      if (mode === 'playing') {
+        e.preventDefault();
+        input.dashKey = true;
+        if (!e.repeat) triggerDash();
+      }
+      return;
+    }
+    if (e.code === 'KeyP' || e.code === 'Escape') {
+      if (mode === 'playing' || mode === 'paused') { e.preventDefault(); togglePause(); }
+      return;
+    }
+    if (e.code === 'KeyM') { toggleMute(); return; }
+    if (e.code === 'Enter') {
+      if (mode === 'menu') { e.preventDefault(); startGame(); }
+      else if (mode === 'over' && !el.overOverlay.hidden) { e.preventDefault(); startGame(); }
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    if (KEY_DIRS[e.code]) input.keys.delete(e.code);
+    if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') input.dashKey = false;
+  });
+  window.addEventListener('blur', () => {
+    if (mode === 'playing') pauseGame();
+    else resetInputs();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && mode === 'playing') pauseGame();
+  });
+
+  /* ---------------- Buttons ---------------- */
+  el.startBtn.addEventListener('click', () => { el.startBtn.blur(); startGame(); });
+  el.againBtn.addEventListener('click', () => { el.againBtn.blur(); startGame(); });
+  el.menuBtn.addEventListener('click', () => { el.menuBtn.blur(); goMenu(); });
+  el.pauseBtn.addEventListener('click', () => { el.pauseBtn.blur(); togglePause(); });
+  el.resumeBtn.addEventListener('click', () => { el.resumeBtn.blur(); resumeGame(); });
+  el.pauseRestartBtn.addEventListener('click', () => { el.pauseRestartBtn.blur(); startGame(); });
+  el.soundBtn.addEventListener('click', () => { toggleMute(); });
 
   /* =========================================================
-     LOOP
+     RESIZE / LOOP / BOOT
      ========================================================= */
-  let frames = 0;
+  function resize() {
+    const rect = el.app.getBoundingClientRect();
+    W = Math.max(1, rect.width || window.innerWidth || 1);
+    H = Math.max(1, rect.height || window.innerHeight || 1);
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    el.canvas.width = Math.max(1, Math.round(W * DPR));
+    el.canvas.height = Math.max(1, Math.round(H * DPR));
+    computeBounds();
+    buildBackdrop();
+    initAmbient();
 
-  function update(dt) {
-    clock += dt;
-    frames++;
-    if (mode === 'playing') updateGame(dt);
-    else if (mode === 'paused' || mode === 'over') updateParticles(dt);
-    if (mode !== 'paused') updateAmbient(dt);
-    if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 46);
-    if (flashTimer > 0) {
-      flashTimer -= dt;
-      if (flashTimer <= 0) el.flash.classList.remove('is-on');
+    const pl = playerLeft(), pr = playerRight();
+    player.x = clamp(player.x || W * 0.5, pl, Math.max(pl, pr));
+    player.y = clamp(player.y || lerp(bounds.top, floorY, 0.5), playerTop(), Math.max(playerTop(), playerBottom()));
+    for (const f of fish) {
+      f.x = clamp(f.x, 30, Math.max(30, W - 30));
+      f.y = clamp(f.y, fishMinY(), Math.max(fishMinY(), fishMaxY()));
     }
-    updateDashButton();
+    for (const c of crabs) c.x = clamp(c.x, crabMinX(), Math.max(crabMinX(), crabMaxX()));
+    for (const h of hazards) {
+      h.x = clamp(h.x, 48, Math.max(48, W - 48));
+      h.y = clamp(h.y, bounds.top + 34, Math.max(bounds.top + 34, floorY - 40));
+    }
   }
 
   function frame(now) {
-    const dt = clamp((now - lastFrame) / 1000, 0, 0.033);
-    lastFrame = now;
-    update(dt);
-    drawScene(clock);
     requestAnimationFrame(frame);
+    const dt = Math.min(0.05, Math.max(0, (now - lastFrame) / 1000));
+    lastFrame = now;
+    clock += dt;
+
+    updateAmbient(dt);
+
+    if (flashTimer > 0) {
+      flashTimer -= dt;
+      if (flashTimer <= 0.45) el.flash.classList.remove('is-on');
+    }
+    if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 42);
+
+    if (mode === 'playing') {
+      updateGame(dt);
+      updateControlVisuals();
+    } else if (mode === 'over') {
+      updateParticles(dt);
+      updateControlVisuals();
+    } else if (mode === 'paused') {
+      updateControlVisuals();
+    }
+
+    if (mode !== 'menu') render();
   }
 
   function boot() {
-    resize();
-    updateSoundButton();
     buildHearts();
     updateBestDisplays();
-    updateHud(true);
+    updateSoundButton();
+    resize();
+    window.addEventListener('resize', resize);
+    if (window.ResizeObserver) {
+      let raf = 0;
+      new ResizeObserver(() => {
+        cancelAnimationFrame(raf);
+        raf = requestAnimationFrame(resize);
+      }).observe(el.app);
+    }
+    lastFrame = performance.now();
+    requestAnimationFrame(frame);
+  }
+
+  /* ---------------- Debug helpers (only with ?debug in the URL) ---------------- */
+  if (location.search.includes('debug') || location.hash.includes('debug')) {
     window.__firtuzamDebug = {
       snapshot() {
         return {
-          mode, W, H, floorY,
-          bounds: { ...bounds },
-          score: game.score, lives: game.lives, hunger: game.hunger, elapsed: game.elapsed,
-          eaten: game.eaten, combo: game.combo, bestCombo: game.bestCombo, best,
-          fish: fish.length, crabs: crabs.length, hazards: hazards.length, particles: particles.length,
-          player: { x: player.x, y: player.y, angle: player.angle, dash: player.dash, dashCooldown: player.dashCooldown, invuln: player.invuln },
-          input: { pads: { ...input.pads }, pointerActive: input.pointer.active, keys: Array.from(input.keys) },
-          overlays: { menuHidden: el.menu.hidden, pauseHidden: el.pauseOverlay.hidden, overHidden: el.overOverlay.hidden },
+          mode, W, H, floorY, bounds: { ...bounds }, score: game.score, lives: game.lives,
+          hunger: game.hunger, elapsed: game.elapsed, eaten: game.eaten, combo: game.combo,
+          comboTimer: game.comboTimer, bestCombo: game.bestCombo, best,
+          fish: fish.map((f) => ({ x: f.x, y: f.y, type: f.type, age: f.age, r: f.r * f.size, speed: f.speed, fleeing: f.fleeing })),
+          crabs: crabs.map((c) => ({ x: c.x, y: c.y, age: c.age, r: c.r * c.size })),
+          hazards: hazards.map((h) => ({ x: h.x, y: h.y, type: h.type, age: h.age, r: h.r, hitCooldown: h.hitCooldown })),
+          player: { x: player.x, y: player.y, vx: player.vx, vy: player.vy, angle: player.angle, dash: player.dash, cooldown: player.dashCooldown, size: player.size, invuln: player.invuln },
+          input: { keys: Array.from(input.keys), pads: { ...input.pads }, pointer: { ...input.pointer }, dashKey: input.dashKey, dashPointer: input.dashPointer },
+          particles: particles.length,
+          overlays: { menu: el.menu.hidden, pause: el.pauseOverlay.hidden, over: el.overOverlay.hidden, hud: el.hud.hidden, controls: el.controls.hidden },
         };
       },
-      setHunger(v) { game.hunger = v; updateHud(true); },
-      teleport(x, y) { player.x = x; player.y = y; player.vx = 0; player.vy = 0; },
-      clearHazards() { hazards.length = 0; },
-      hurt() { if (hazards.length) hitHazard(hazards[0], 0); },
+      setHunger(v) { game.hunger = clamp(Number(v), 0, CONFIG.mealTime); },
+      teleport(x, y) {
+        if (mode !== 'playing') return;
+        player.x = clamp(Number(x), playerLeft(), playerRight());
+        player.y = clamp(Number(y), playerTop(), playerBottom());
+        player.vx = 0; player.vy = 0;
+      },
+      clearHazards() { hazards = []; game.hazardTimer = 99; },
+      hurt() {
+        if (mode !== 'playing') return;
+        game.lives = Math.max(0, game.lives - 1);
+        player.invuln = 1.75; updateHearts(game.lives); updateHud(true);
+        if (game.lives <= 0) endGame('hazard');
+      },
     };
-    lastFrame = performance.now();
-    requestAnimationFrame(frame);
   }
 
   boot();
