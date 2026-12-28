@@ -31,14 +31,27 @@ python3 -m http.server 3000
 
 Lalu buka `http://localhost:3000`.
 
-Untuk mencoba rilis statis di GitHub Pages, unggah seluruh isi repo lalu aktifkan Pages dari branch utama (folder root).
+Untuk mencoba rilis statis di GitHub Pages, aktifkan Pages dari branch `main` (folder root).
 
 ## Isi folder
 
 ```
 index.html          Struktur halaman, HUD, menu, dan tombol hiu
-styles.css          Tampilan responsif (desktop, ponsel, lanskap)
-game.js             Logika game, render Canvas 2D, dan suara Web Audio
+styles.css          Mengimpor tiga berkas tampilan di bawah
+styles-base.css     Dasar, HUD, dan tata letak responsif
+styles-menu.css     Menu utama dan ilustrasi pembuka
+styles-play.css     Arena, kontrol hiu, jeda, dan layar hasil
+js/01-core.js       Konfigurasi, state, penyimpanan, dan suara Web Audio
+js/02-world.js      Latar laut, kehidupan ambien, dan pemunculan mangsa
+js/03-fx.js         Partikel dan efek ledakan
+js/04-flow.js       Alur permainan, HUD, jeda, dan akhir permainan
+js/05-player.js     Gerakan hiu, lunjang, makan, dan skor
+js/06-update.js     Gerak mangsa, rintangan, tabrakan, dan pembaruan
+js/07-art-bg.js     Gambar cahaya dan latar bergerak
+js/08-art-shark.js  Gambar hiu berbaju baja
+js/09-art-prey.js   Gambar ikan, kepiting, ranjau, dan ubur-ubur
+js/10-art-fx.js     Gambar partikel dan peringatan lapar
+js/11-main.js       Render, input, loop, dan pembantu debug
 assets/hero.png     Ilustrasi menu
 favicon.svg         Ikon situs
 ```
