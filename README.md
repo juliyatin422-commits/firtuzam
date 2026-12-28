@@ -2,7 +2,7 @@
 
 Game hiu 2D di browser. Makan ikan dan kepiting sebelum waktu makan habis, hindari ranjau dan ubur-ubur, dan jangan biarkan hiu kamu mati kelaparan.
 
-![Tangkapan layar menu Firtuzam](assets/hero.webp)
+![Tangkapan layar menu Firtuzam](assets/hero.png)
 
 ## Aturan main
 
@@ -39,7 +39,7 @@ Untuk mencoba rilis statis di GitHub Pages, unggah seluruh isi repo lalu aktifka
 index.html          Struktur halaman, HUD, menu, dan tombol hiu
 styles.css          Tampilan responsif (desktop, ponsel, lanskap)
 game.js             Logika game, render Canvas 2D, dan suara Web Audio
-assets/hero.webp     Ilustrasi menu
+assets/hero.png     Ilustrasi menu
 favicon.svg         Ikon situs
 ```
 

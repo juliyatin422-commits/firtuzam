@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#031a24">
+  <meta name="description" content="Firtuzam — game hiu lapar. Makan ikan dan kepiting sebelum 60 detik habis, lalu hindari ranjau dan ubur-ubur.">
+  <title>Firtuzam — Hiu Lapar</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app" class="app">
+    <canvas id="game" aria-label="Arena laut Firtuzam. Kendalikan hiu untuk makan ikan dan kepiting."></canvas>
+    <div class="sea-vignette" aria-hidden="true"></div>
+    <div id="damageFlash" class="damage-flash" aria-hidden="true"></div>
+
+    <!-- ================= HUD ================= -->
+    <header id="hud" class="hud" hidden>
+      <div class="hud-side hud-left">
+        <div class="hud-brand">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 24c8-10 20-14 31-8l7-9v15l-7 2-7 8c-8 2-17 0-24-8Z" fill="currentColor"/><circle cx="30" cy="20" r="2.4" fill="#05222c"/><path d="M20 13l4-7 5 8" fill="currentColor"/></svg>
+          <span>FIRTUZAM</span>
+        </div>
+        <div class="stat-pill score-pill">
+          <small>SKOR</small>
+          <strong id="score">0</strong>
+          <em id="combo" class="combo" hidden>x2</em>
+        </div>
+      </div>
+
+      <div class="hunger" id="hunger" role="timer" aria-label="Sisa waktu makan">
+        <div class="hunger-head">
+          <span class="hunger-label"><i class="pulse-dot"></i>WAKTU MAKAN</span>
+          <span class="hunger-value"><strong id="hungerTime">60</strong><small>dtk</small></span>
+        </div>
+        <div class="hunger-track"><div id="hungerFill" class="hunger-fill"></div><div class="hunger-shine"></div></div>
+      </div>
+
+      <div class="hud-side hud-right">
+        <div id="lives" class="lives" role="img" aria-label="3 nyawa"></div>
+        <div class="stat-pill best-pill">
+          <small>REKOR</small>
+          <strong id="bestHud">0</strong>
+        </div>
+        <button id="soundBtn" class="icon-btn" type="button" aria-label="Matikan suara" title="Suara (M)">
+          <svg class="ico-sound-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z" fill="currentColor"/><path d="M16 8.5c1.6 1.8 1.6 5.2 0 7M18.7 6c3 3.2 3 8.8 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <svg class="ico-sound-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z" fill="currentColor"/><path d="m17 9 5 6m0-6-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+        <button id="pauseBtn" class="icon-btn" type="button" aria-label="Jeda permainan" title="Jeda (P)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1.2" fill="currentColor"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <!-- ================= MENU ================= -->
+    <section id="menu" class="overlay menu" aria-labelledby="gameTitle">
+      <div class="menu-art" aria-hidden="true"></div>
+      <div class="menu-shade" aria-hidden="true"></div>
+      <div class="menu-inner">
+        <div class="menu-copy">
+          <p class="eyebrow"><span></span>GAME HIU LAPAR<span></span></p>
+          <h1 id="gameTitle" class="title">FIRTU<span>ZAM</span></h1>
+          <p class="tagline">60 detik. Satu hiu. Laut penuh mangsa.</p>
+          <p class="lead">Bawa hiu laparmu berburu ikan dan kepiting. Setiap mangsa mengisi ulang waktu makan. Hindari ranjau dan ubur-ubur — kalau tidak makan dalam 1 menit, hiu kamu mati.</p>
+
+          <ul class="feature-row" aria-label="Aturan utama">
+            <li>
+              <span class="feature-ico ico-timer" aria-hidden="true">
+                <svg viewBox="0 0 32 32"><circle cx="16" cy="18" r="10.5" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M16 12v6l4 2.5M12 3h8M16 3v4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+              </span>
+              <div><strong>60 DETIK</strong><span>Makan sebelum waktu habis.</span></div>
+            </li>
+            <li>
+              <span class="feature-ico ico-life" aria-hidden="true">
+                <svg viewBox="0 0 32 32"><path d="M16 27S4.5 19.5 4.5 11.5A6 6 0 0 1 16 8a6 6 0 0 1 11.5 3.5C27.5 19.5 16 27 16 27Z" fill="currentColor"/></svg>
+              </span>
+              <div><strong>3 NYAWA</strong><span>Hindari ranjau &amp; ubur-ubur.</span></div>
+            </li>
+            <li>
+              <span class="feature-ico ico-pad" aria-hidden="true">
+                <svg viewBox="0 0 32 32"><rect x="2.5" y="8" width="27" height="17" rx="6" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M10 12v8M6 16h8" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="21.5" cy="14" r="2" fill="currentColor"/><circle cx="25" cy="18.5" r="2" fill="currentColor"/></svg>
+              </span>
+              <div><strong>TOMBOL HIU</strong><span>D-pad &amp; tombol LUNJANG.</span></div>
+            </li>
+          </ul>
+
+          <div class="menu-actions">
+            <button id="startBtn" class="btn btn-primary" type="button">
+              <span>MULAI BERBURU</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13m-5-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <span class="best-note">Rekor terbaik: <strong id="bestMenu">0</strong></span>
+          </div>
+
+          <p class="menu-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> atau <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> untuk berenang <b>·</b> <kbd>SPASI</kbd> untuk lunjang <b>·</b> seret layar juga bisa</p>
+        </div>
+
+        <div class="menu-stamp" aria-hidden="true">
+          <span class="stamp-ring">HIU LAPAR</span>
+          <strong>60<small>DTK</small></strong>
+          <span class="stamp-sub">SEBELUM KELAPARAN</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= PAUSE ================= -->
+    <section id="pauseOverlay" class="overlay modal" hidden aria-labelledby="pauseTitle">
+      <div class="modal-card">
+        <span class="modal-kicker">ISTIRAHAT SEBENTAR</span>
+        <h2 id="pauseTitle">JEDA</h2>
+        <p>Hiu kamu sedang menahan napas. Waktu makan ikut berhenti.</p>
+        <div class="modal-actions">
+          <button id="resumeBtn" class="btn btn-primary" type="button"><span>LANJUT BERBURU</span></button>
+          <button id="pauseRestartBtn" class="btn btn-ghost" type="button">ULANGI DARI AWAL</button>
+        </div>
+        <p class="modal-tip">Tekan <kbd>P</kbd> untuk lanjut.</p>
+      </div>
+    </section>
+
+    <!-- ================= GAME OVER ================= -->
+    <section id="overOverlay" class="overlay modal over" hidden aria-labelledby="overTitle">
+      <div class="modal-card over-card">
+        <span id="overKicker" class="modal-kicker">PERJELAJAHAN SELESAI</span>
+        <h2 id="overTitle">NYAWA HABIS</h2>
+        <p id="overReason">Hiu kamu terlalu banyak menabrak rintangan.</p>
+
+        <div class="result-hero">
+          <span>SKOR AKHIR</span>
+          <strong id="finalScore">0</strong>
+          <em id="newRecord" hidden>REKOR BARU!</em>
+        </div>
+
+        <dl class="result-grid">
+          <div><dt>Mangsa dimakan</dt><dd id="finalEaten">0</dd></div>
+          <div><dt>Kombo terbaik</dt><dd id="finalCombo">x1</dd></div>
+          <div><dt>Bertahan</dt><dd id="finalTime">0 dtk</dd></div>
+          <div><dt>Rekor terbaik</dt><dd id="finalBest">0</dd></div>
+        </dl>
+
+        <div class="modal-actions">
+          <button id="againBtn" class="btn btn-primary" type="button"><span>MAIN LAGI</span></button>
+          <button id="menuBtn" class="btn btn-ghost" type="button">KEMBALI KE MENU</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= ON-SCREEN SHARK CONTROLS ================= -->
+    <div id="controls" class="controls" hidden>
+      <div class="dpad" role="group" aria-label="Tombol arah hiu">
+        <button class="pad-btn pad-up" type="button" data-dir="up" aria-label="Berenang ke atas">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 14 6-6 6 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="pad-btn pad-left" type="button" data-dir="left" aria-label="Berenang ke kiri">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="pad-hub" aria-hidden="true">
+          <svg viewBox="0 0 48 48"><path d="M4 25c8-9 19-12 29-7l6-8v13l-6 2-6 7c-8 2-16 0-23-7Z" fill="currentColor"/><circle cx="28" cy="21" r="2.2" fill="#04212a"/><circle cx="34" cy="22" r="2.2" fill="#04212a"/><path d="M19 15l3-7 5 8" fill="currentColor"/></svg>
+        </div>
+        <button class="pad-btn pad-right" type="button" data-dir="right" aria-label="Berenang ke kanan">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="pad-btn pad-down" type="button" data-dir="down" aria-label="Berenang ke bawah">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 10 6 6 6-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+
+      <div class="control-tip" aria-hidden="true">Tahan tombol untuk mengarahkan hiu <span>·</span> seret layar juga bisa</div>
+
+      <button id="dashBtn" class="dash-btn" type="button" aria-label="Lunjang, serang ke depan">
+        <span class="dash-ring" aria-hidden="true"></span>
+        <svg class="dash-jaws" viewBox="0 0 64 40" aria-hidden="true">
+          <path d="M5 5c13 2 22 8 27 15C37 13 46 7 59 5c-3 10-8 17-15 22H20C13 22 8 15 5 5Z" fill="currentColor"/>
+          <path d="M12 9l4 8 4-6 5 9 5-8 5 8 5-9 4 6 4-8" fill="none" stroke="#04212a" stroke-width="2.4" stroke-linejoin="round"/>
+        </svg>
+        <b>LUNJANG</b>
+        <small>SPASI</small>
+      </button>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
