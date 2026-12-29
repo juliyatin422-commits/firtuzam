@@ -1,10 +1,17 @@
-# Firtuzam — Hiu Lapar
+# Firtuzam — Hiu Berzirah
+
+Dua versi game hiu lapar:
+
+- **Firtuzam 3D (Unity + C#)** — ada di folder [`unity/`](unity/README.md). Model, efek, dan suara dibuat lewat kode C#. Buka folder `unity/` dengan Unity 2022.3 LTS, lalu pakai menu **Firtuzam → Build Windows 64-bit**. Langkah lengkap ada di [unity/README.md](unity/README.md).
+- **Firtuzam 2D (browser)** — versi web di root repo ini (HTML + Canvas 2D). Cara main ada di bawah.
+
+## Versi web 2D
 
 Game hiu 2D di browser. Makan ikan dan kepiting sebelum waktu makan habis, hindari ranjau dan ubur-ubur, dan jangan biarkan hiu kamu mati kelaparan.
 
 ![Tangkapan layar menu Firtuzam](assets/hero.png)
 
-## Aturan main
+### Aturan main
 
 - **Waktu makan 60 detik.** Setiap ikan, kepiting, atau ikan emas yang dimakan langsung mengisi ulang waktu makan menjadi 60 detik. Kalau tidak makan selama 60 detik, permainan selesai.
 - **3 nyawa.** Ranjau meledak dan ubur-ubur menyengat. Setiap tabrakan mengurangi 1 nyawa dan memberi kebal singkat.
@@ -12,7 +19,7 @@ Game hiu 2D di browser. Makan ikan dan kepiting sebelum waktu makan habis, hinda
 - **Mangsa:** ikan (10 poin), kepiting (25 poin), ikan emas (40 poin, lebih cepat).
 - **Skor terbaik** disimpan di browser (localStorage).
 
-## Kontrol
+### Kontrol
 
 | Aksi | Keyboard | Layar sentuh / mouse |
 | --- | --- | --- |
@@ -21,7 +28,7 @@ Game hiu 2D di browser. Makan ikan dan kepiting sebelum waktu makan habis, hinda
 | Jeda | `P` atau `Esc` | Tombol jeda di kanan atas |
 | Suara | `M` | Tombol speaker di kanan atas |
 
-## Menjalankan
+### Menjalankan
 
 Tidak perlu build atau instalasi. Game ini hanya memakai HTML, CSS, JavaScript, dan satu gambar.
 
@@ -33,7 +40,7 @@ Lalu buka `http://localhost:3000`.
 
 Untuk mencoba rilis statis di GitHub Pages, aktifkan Pages dari branch `main` (folder root).
 
-## Isi folder
+### Isi folder
 
 ```
 index.html          Struktur halaman, HUD, menu, dan tombol hiu
@@ -54,9 +61,10 @@ js/10-art-fx.js     Gambar partikel dan peringatan lapar
 js/11-main.js       Render, input, loop, dan pembantu debug
 assets/hero.png     Ilustrasi menu
 favicon.svg         Ikon situs
+unity/              Proyek Unity 3D (C#) — lihat unity/README.md
 ```
 
-## Catatan teknis
+### Catatan teknis
 
 - Tanpa library atau aset eksternal saat bermain. Suara dibuat dengan Web Audio API.
 - Arena dan sprite digambar langsung di Canvas 2D.
